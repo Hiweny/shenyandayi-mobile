@@ -65,6 +65,7 @@ https://cdn.jsdelivr.net/gh/Hiweny/shenyandayi-mobile@main/shenyandayi-mobile.us
 ## 更新日志
 
 - **1.0.0** —— 首个版本：UA 伪装 + 全站响应式 + 筛选抽屉 + 返回按钮 + 词条详情底部卡片。
+- **1.0.1** —— 修复页面无法纵向滚动（`overflow-x:hidden` → `clip`）、每日一句浮层越界、补平板（640–900px）居中；UA 伪装失败时给出提示。
 
 ## 免责声明
 
