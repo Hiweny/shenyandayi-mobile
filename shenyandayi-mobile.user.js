@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         深言达意 手机端适配 (ShenYanDaYi Mobile)
 // @namespace    https://github.com/Hiweny/shenyandayi-mobile
-// @version      1.0.1
+// @version      1.0.2
 // @description  让深言达意（shenyandayi.com）在手机上真正可用：绕过"请用小程序"拦截，首页 / 找词 / 找句 / 素材库 / 用户中心 / 登录弹窗全站移动端重排，不再横向溢出。
 // @author       Hiweny
 // @match        https://www.shenyandayi.com/*
@@ -275,10 +275,10 @@ body.sdyd-filter-open .result-left-filter { transform: translateX(0) !important;
 
 /* ---------------- 每日一句 / 引导气泡 ---------------- */
 .ant-popover.day-sign-popover {
-  position: fixed !important; left: 10px !important; right: 10px !important; top: 58px !important;
-  width: auto !important; max-width: none !important; transform: none !important;
+  position: fixed !important; left: auto !important; right: 8px !important; top: 56px !important;
+  width: auto !important; max-width: calc(100vw - 16px) !important; transform: none !important;
 }
-.ant-popover.day-sign-popover .ant-popover-inner { width: 100% !important; }
+.ant-popover.day-sign-popover .ant-popover-inner { max-width: 100% !important; }
 .ant-popover.day-sign-popover .ant-popover-arrow { display: none !important; }
 .ant-popover.novice-guide {
   left: 8px !important; right: 8px !important; width: auto !important; max-width: none !important;
@@ -426,6 +426,34 @@ body.sdyd-filter-open { overflow: hidden !important; }
     content.insertBefore(btn, content.firstChild);
   }
 
+  /* 每日一句默认弹出会挡住首屏搜索区：小屏首次进入自动收起一次（本会话不再干预） */
+  var dayTimer = null;
+  function autoCollapseDaySentence() {
+    try {
+      if (window.innerWidth > 560) return;
+      if (sessionStorage.getItem('sdyd_day_autoclosed')) return;
+      if (dayTimer) return;
+      var tries = 0;
+      dayTimer = setInterval(function () {
+        if (++tries > 14) { clearInterval(dayTimer); dayTimer = null; return; }
+        var pops = document.querySelectorAll('.ant-popover.day-sign-popover');
+        for (var i = 0; i < pops.length; i++) {
+          var p = pops[i];
+          if (p.className.indexOf('hidden') >= 0) continue;
+          var els = p.querySelectorAll('button,a,span,div');
+          for (var j = 0; j < els.length; j++) {
+            if (/^收起$/.test((els[j].innerText || '').trim())) {
+              els[j].click();
+              sessionStorage.setItem('sdyd_day_autoclosed', '1');
+              clearInterval(dayTimer); dayTimer = null;
+              return;
+            }
+          }
+        }
+      }, 700);
+    } catch (e) {}
+  }
+
   /* 兜底：UA 伪装失败时站点会渲染「小程序已上线」引导页，给出可操作提示 */
   function warnIfMobileNotice() {
     var m = document.querySelector('.mobile');
@@ -453,6 +481,7 @@ body.sdyd-filter-open { overflow: hidden !important; }
     initBackBtn();
     markWordPopover();
     warnIfMobileNotice();
+    autoCollapseDaySentence();
   }
 
   var initTimer = null;
