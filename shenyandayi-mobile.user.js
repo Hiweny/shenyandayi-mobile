@@ -20,30 +20,36 @@
    * 1. 伪装桌面 UA
    *    站点检测到 iPhone/iPad/Android 只渲染"小程序已上线"引导页
    * =========================================================== */
-  try {
-    var fakeUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-    Object.defineProperty(navigator, 'userAgent', { get: function () { return fakeUA; }, configurable: true });
-    Object.defineProperty(navigator, 'appVersion', { get: function () { return fakeUA.replace('Mozilla/', ''); }, configurable: true });
-    Object.defineProperty(navigator, 'platform', { get: function () { return 'Win32'; }, configurable: true });
-    if (navigator.userAgentData) {
-      Object.defineProperty(navigator, 'userAgentData', {
-        get: function () {
-          return { brands: [{ brand: 'Chromium', version: '131' }], mobile: false, platform: 'Windows' };
-        }, configurable: true
-      });
-    }
-  } catch (e) { /* UA 只读时忽略 */ }
+  var fakeUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  function disguise(nav) {
+    if (!nav) return;
+    try {
+      Object.defineProperty(nav, 'userAgent', { get: function () { return fakeUA; }, configurable: true });
+      Object.defineProperty(nav, 'appVersion', { get: function () { return fakeUA.replace('Mozilla/', ''); }, configurable: true });
+      Object.defineProperty(nav, 'platform', { get: function () { return 'Win32'; }, configurable: true });
+      if (nav.userAgentData) {
+        Object.defineProperty(nav, 'userAgentData', {
+          get: function () {
+            return { brands: [{ brand: 'Chromium', version: '131' }], mobile: false, platform: 'Windows' };
+          }, configurable: true
+        });
+      }
+    } catch (e) { /* UA 只读时忽略 */ }
+  }
+  disguise(window.navigator);
+  try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow.navigator !== window.navigator) disguise(unsafeWindow.navigator); } catch (e) {}
 
-  var MOBILE_MAX = 820;
+  var MOBILE_MAX = 900;
 
   /* =============================================================
    * 2. 移动端样式
    * =========================================================== */
   var CSS = `
 /* ---------------- 全局 ---------------- */
-html, body { width: 100% !important; max-width: 100% !important; overflow-x: hidden !important; }
-body { -webkit-text-size-adjust: 100% !important; }
-#root { width: 100% !important; max-width: 100% !important; overflow-x: hidden; }
+@supports not (overflow-x: clip) { html { overflow-x: hidden !important; } }
+html { width: 100% !important; max-width: 100% !important; overflow-x: clip; }
+body { width: 100% !important; max-width: 100% !important; overflow-x: clip; -webkit-text-size-adjust: 100% !important; }
+#root { width: 100% !important; max-width: 100% !important; overflow-x: clip; }
 
 @media (max-width: ${MOBILE_MAX}px) {
 
@@ -262,14 +268,31 @@ body.sdyd-filter-open .result-left-filter { transform: translateX(0) !important;
 .ant-popover.sdyd-wordpop .word-item-modal-tools { flex-wrap: wrap !important; gap: 8px !important; }
 
 /* ---------------- 输入联想下拉 ---------------- */
-.ant-select-dropdown { width: calc(100vw - 24px) !important; max-width: calc(100vw - 24px) !important; min-width: 0 !important; left: 12px !important; }
+.ant-select-dropdown { max-width: calc(100vw - 24px) !important; }
 .auto-complete-list { width: 100% !important; }
 .library-input-tooltip .ant-tooltip-content { width: calc(100vw - 40px) !important; }
 .library-input-tooltip .library-input-tooltip-content { width: 100% !important; box-sizing: border-box !important; }
 
-/* ---------------- 每日一词 / 其它浮层 ---------------- */
+/* ---------------- 每日一句 / 引导气泡 ---------------- */
+.ant-popover.day-sign-popover {
+  position: fixed !important; left: 10px !important; right: 10px !important; top: 58px !important;
+  width: auto !important; max-width: none !important; transform: none !important;
+}
+.ant-popover.day-sign-popover .ant-popover-inner { width: 100% !important; }
+.ant-popover.day-sign-popover .ant-popover-arrow { display: none !important; }
+.ant-popover.novice-guide {
+  left: 8px !important; right: 8px !important; width: auto !important; max-width: none !important;
+}
+.ant-popover.novice-guide .ant-popover-inner { width: 100% !important; }
 .ant-popover-inner-content { max-width: calc(100vw - 40px) !important; }
 .ant-tooltip { max-width: calc(100vw - 24px) !important; }
+
+/* ---------------- 平板（640-900）适度居中 ---------------- */
+@media (min-width: 640px) and (max-width: 900px) {
+  .home-first-page .home-first-page-content { max-width: 640px !important; margin: 0 auto !important; }
+  .result-right-content { max-width: 720px !important; margin: 0 auto !important; }
+  .user-center .usercenter-content { max-width: 720px !important; margin: 0 auto !important; }
+}
 
 /* ---------------- 自建：筛选按钮 / 遮罩 ---------------- */
 #sdyd-filter-btn {
@@ -381,8 +404,6 @@ body.sdyd-filter-open { overflow: hidden !important; }
       while (n && !(n.classList && n.classList.contains('ant-popover'))) n = n.parentElement;
       if (n && !n.classList.contains('sdyd-wordpop')) n.classList.add('sdyd-wordpop');
     }
-    // 弹出期间的遮罩不需要
-    var masks = document.querySelectorAll('.ant-popover .ant-popover-arrow');
   }
 
   /* 结果页：隐藏了 logo，补一个返回按钮 */
