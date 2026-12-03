@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         深言达意 手机端适配 (ShenYanDaYi Mobile)
 // @namespace    https://github.com/Hiweny/shenyandayi-mobile
-// @version      1.2.1
+// @version      1.2.2
 // @description  让深言达意（shenyandayi.com）在手机上真正可用：绕过"请用小程序"拦截，首页 / 找词 / 找句 / 素材库 / 用户中心 / 登录弹窗全站移动端重排，不再横向溢出。
 // @author       Hiweny
 // @match        https://www.shenyandayi.com/*
@@ -515,55 +515,60 @@ body.sdyd-filter-open { overflow: hidden !important; }
   }
 
   /* 每日一句默认弹出会挡住首屏搜索区：小屏首次进入自动收起一次（本会话不再干预） */
-  var dayTimer = null;
-  function autoCollapseDaySentence() {
-    try {
-      if (window.innerWidth > 560) return;
-      if (sessionStorage.getItem('sdyd_day_autoclosed')) return;
-      if (dayTimer) return;
-      var tries = 0;
-      dayTimer = setInterval(function () {
-        if (++tries > 40) { clearInterval(dayTimer); dayTimer = null; return; }
-        var pops = document.querySelectorAll('.ant-popover.day-sign-popover');
+  /* 每日一句卡片默认弹出会盖住搜索框：小屏默认收起，点日历图标可随时再看 */
+  var dayCardStopped = false, dayCardTimer = null;
+  function initDayCard() {
+    if (window.innerWidth > 560) return;
+    if (dayCardTimer || dayCardStopped) return;
+    var tries = 0;
+    dayCardTimer = setInterval(function () {
+      if (dayCardStopped || ++tries > 26) { clearInterval(dayCardTimer); dayCardTimer = null; return; }
+      var pops = document.querySelectorAll('.ant-popover');
+      for (var i = 0; i < pops.length; i++) {
+        var p = pops[i];
+        if (p.className.indexOf('hidden') >= 0) continue;
+        if ((p.innerText || '').indexOf('收起') < 0) continue;
+        p.style.display = 'none';
+      }
+    }, 600);
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      var trigger = t && t.closest ? t.closest('.header-day, #sign-icon, [class*="header-day"]') : null;
+      if (!trigger) return;
+      dayCardStopped = true;
+      if (dayCardTimer) { clearInterval(dayCardTimer); dayCardTimer = null; }
+      setTimeout(function () {
+        var pops = document.querySelectorAll('.ant-popover');
         for (var i = 0; i < pops.length; i++) {
-          var p = pops[i];
-          if (p.className.indexOf('hidden') >= 0) continue;
-          var els = p.querySelectorAll('button,a,span,div');
-          for (var j = 0; j < els.length; j++) {
-            if (/^收起$/.test((els[j].innerText || '').trim())) {
-              els[j].click();
-              sessionStorage.setItem('sdyd_day_autoclosed', '1');
-              clearInterval(dayTimer); dayTimer = null;
-              return;
-            }
-          }
+          if ((pops[i].innerText || '').indexOf('收起') >= 0) pops[i].style.display = '';
         }
-      }, 700);
-    } catch (e) {}
+      }, 260);
+    }, true);
   }
 
-  /* 结果页：每页条数自动拉到最大（80），尽量一屏看完少翻页 */
-  var pageSizeTimer = null, pageSizeDone = false;
-  function autoMaxPageSize() {
-    if (pageSizeDone) return;
-    var sel = document.querySelector('.page-select');
-    if (!sel) return;
-    if (sel.className.indexOf('disabled') >= 0) return;
-    if ((sel.innerText || '').trim() === '80') { pageSizeDone = true; return; }
-    if (pageSizeTimer) return;
-    pageSizeTimer = setTimeout(function () {
-      pageSizeTimer = null;
-      try {
-        var trigger = sel.querySelector('.ant-select-selector');
-        if (trigger) trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-        setTimeout(function () {
-          var items = document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item');
-          for (var i = 0; i < items.length; i++) {
-            if ((items[i].innerText || '').trim() === '80') { items[i].click(); pageSizeDone = true; return; }
+  /* 站点的引导气泡（锁定筛选条件 / 新手引导）：自动点「好的 / 知道了」 */
+  var guideLocked = 0;
+  function dismissGuides() {
+    try {
+      if (!CONFIG.dismissGuides) return;
+      if (Date.now() - guideLocked < 1500) return;
+      var pops = document.querySelectorAll('.ant-popover');
+      for (var i = 0; i < pops.length; i++) {
+        var p = pops[i];
+        if (p.className.indexOf('hidden') >= 0) continue;
+        var t = p.innerText || '';
+        if (!/锁定筛选条件|新手引导|引导|下一步|知道了|好的/.test(t)) continue;
+        if (/登录|验证码|密码|手机号|微信/.test(t)) continue;
+        var btns = p.querySelectorAll('button');
+        for (var j = 0; j < btns.length; j++) {
+          if (/^(好的|知道了|我明白了|下一步|开始使用|确定)$/.test((btns[j].innerText || '').trim())) {
+            btns[j].click();
+            guideLocked = Date.now();
+            break;
           }
-        }, 400);
-      } catch (e) {}
-    }, 1500);
+        }
+      }
+    } catch (e) {}
   }
 
   /* 结果页：滚到最底部自动翻下一页，省掉手动点分页 */
@@ -623,7 +628,8 @@ body.sdyd-filter-open { overflow: hidden !important; }
   var CONFIG = {
     clean: true,              // 隐藏广告 / 冗余页脚 / 反馈浮标
     killMiniProgram: true,    // 干掉「小程序」引导浮层
-    dismissGuestTip: true     // 自动关掉「当前处于游客模式」提示
+    dismissGuestTip: true,    // 自动关掉「当前处于游客模式」提示
+    dismissGuides: true       // 自动关掉站点的引导气泡（锁定筛选条件等）
   };
 
   function applyClean() {
@@ -655,9 +661,10 @@ body.sdyd-filter-open { overflow: hidden !important; }
     applyClean();
     autoMaxPageSize();
     initAutoPage();
+    dismissGuides();
     killMiniProgramPopup();
     dismissGuestTip();
-    autoCollapseDaySentence();
+    initDayCard();
   }
 
   var initTimer = null;
