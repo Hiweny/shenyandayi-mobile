@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         深言达意 手机端适配 (ShenYanDaYi Mobile)
 // @namespace    https://github.com/Hiweny/shenyandayi-mobile
-// @version      1.0.2
+// @version      1.1.1
 // @description  让深言达意（shenyandayi.com）在手机上真正可用：绕过"请用小程序"拦截，首页 / 找词 / 找句 / 素材库 / 用户中心 / 登录弹窗全站移动端重排，不再横向溢出。
 // @author       Hiweny
 // @match        https://www.shenyandayi.com/*
@@ -46,6 +46,38 @@
    * =========================================================== */
   var CSS = `
 /* ---------------- 全局 ---------------- */
+/* 页面净化：广告 / 冗余页脚 / 反馈浮标（由 CONFIG.clean 控制，html.sdyd-clean 开关） */
+html.sdyd-clean .promotion-tips,
+html.sdyd-clean .feedback-affix,
+html.sdyd-clean .page-footer .footer-logo,
+html.sdyd-clean .page-footer .footer-link,
+html.sdyd-clean .page-footer .footer-follow,
+html.sdyd-clean .page-footer .footer-group,
+html.sdyd-clean .page-footer .footer-feedback h3,
+html.sdyd-clean .page-footer .feedback-btn { display: none !important; }
+
+/* PC 内容已渲染时，彻底干掉「小程序」引导整页/浮层 */
+html.sdyd-pc-ok .mobile { display: none !important; }
+
+html.sdyd-clean .page-footer {
+  padding: 14px 14px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  height: auto !important; justify-content: center !important;
+}
+html.sdyd-clean .page-footer .footer-content {
+  height: auto !important; min-width: 0 !important; width: 100% !important;
+  flex-flow: column nowrap !important; align-items: center !important; gap: 10px !important;
+}
+html.sdyd-clean .page-footer .footer-right {
+  width: 100% !important; flex-direction: column !important; align-items: center !important; gap: 0 !important;
+}
+html.sdyd-clean .page-footer .footer-list {
+  width: 100% !important; justify-content: center !important; gap: 10px !important;
+}
+html.sdyd-clean .page-footer .footer-feedback {
+  width: 100% !important; height: auto !important; display: flex !important; justify-content: center !important;
+}
+html.sdyd-clean .page-footer .old-version-btn { margin: 0 auto !important; }
+
 @supports not (overflow-x: clip) { html { overflow-x: hidden !important; } }
 html { width: 100% !important; max-width: 100% !important; overflow-x: clip; }
 body { width: 100% !important; max-width: 100% !important; overflow-x: clip; -webkit-text-size-adjust: 100% !important; }
@@ -435,7 +467,7 @@ body.sdyd-filter-open { overflow: hidden !important; }
       if (dayTimer) return;
       var tries = 0;
       dayTimer = setInterval(function () {
-        if (++tries > 14) { clearInterval(dayTimer); dayTimer = null; return; }
+        if (++tries > 40) { clearInterval(dayTimer); dayTimer = null; return; }
         var pops = document.querySelectorAll('.ant-popover.day-sign-popover');
         for (var i = 0; i < pops.length; i++) {
           var p = pops[i];
@@ -454,16 +486,58 @@ body.sdyd-filter-open { overflow: hidden !important; }
     } catch (e) {}
   }
 
-  /* 兜底：UA 伪装失败时站点会渲染「小程序已上线」引导页，给出可操作提示 */
-  function warnIfMobileNotice() {
-    var m = document.querySelector('.mobile');
-    if (!m || document.getElementById('sdyd-warn')) return;
-    var d = document.createElement('div');
-    d.id = 'sdyd-warn';
-    d.textContent = '深言达意手机适配：UA 伪装未生效，站点返回了小程序引导页。请关闭浏览器的「桌面版网站」模式，或换用支持脚本修改 UA 的浏览器后重试。';
-    d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#fff3cd;color:#664d03;' +
-      'font-size:12px;line-height:18px;padding:8px 12px;box-shadow:0 2px 8px rgba(0,0,0,.12);';
-    document.body.appendChild(d);
+  /* 「小程序，全新上线」这类引导浮层：PC 内容已在时一律移除 */
+  function killMiniProgramPopup() {
+    if (!CONFIG.killMiniProgram) return;
+    var boxes = document.querySelectorAll('.mobile, .ant-modal, .ant-drawer-content, .ant-popover');
+    for (var i = 0; i < boxes.length; i++) {
+      var el = boxes[i];
+      if (el.contains(document.querySelector('.theme-wantwords, .theme-wantquotes, .theme-wantlibrary, .theme-wantcolloc'))) continue;
+      if (el.id === 'sdyd-filter-mask' || el.id === 'sdyd-filter-btn') continue;
+      var t = el.innerText || '';
+      if (t.indexOf('小程序') < 0) continue;
+      if (!/(体验|扫码|打开|上线|前往|进入)/.test(t)) continue;
+      if (el.classList && el.classList.contains('ant-popover') && el.classList.contains('ant-popover-hidden')) continue;
+      try { el.remove(); } catch (e) { el.style.display = 'none'; }
+    }
+  }
+
+  /* 「当前处于游客模式」提示：自动点“以后”，等价于用户选择暂不登录 */
+  var guestClosed = false;
+  function dismissGuestTip() {
+    if (!CONFIG.dismissGuestTip || guestClosed) return;
+    var pops = document.querySelectorAll('.ant-popover.login-popconfirm');
+    for (var i = 0; i < pops.length; i++) {
+      var p = pops[i];
+      if (p.className.indexOf('hidden') >= 0) continue;
+      var btns = p.querySelectorAll('button');
+      for (var j = 0; j < btns.length; j++) {
+        if (/^以\s*后$/.test((btns[j].innerText || '').trim())) {
+          btns[j].click();
+          guestClosed = true;
+          return;
+        }
+      }
+    }
+  }
+
+  /* 页面净化：隐藏广告与冗余页脚，并在 PC 内容已渲染时干掉「小程序」引导层 */
+  var CONFIG = {
+    clean: true,              // 隐藏广告 / 冗余页脚 / 反馈浮标
+    killMiniProgram: true,    // 干掉「小程序」引导浮层
+    dismissGuestTip: true     // 自动关掉「当前处于游客模式」提示
+  };
+
+  function applyClean() {
+    if (!CONFIG.clean || !document.documentElement) return;
+    document.documentElement.classList.add('sdyd-clean');
+    var pc = document.querySelector('.theme-wantwords, .theme-wantquotes, .theme-wantlibrary, .theme-wantcolloc');
+    if (!pc) return;
+    document.documentElement.classList.add('sdyd-pc-ok');
+    var mobiles = document.querySelectorAll('.mobile');
+    for (var i = 0; i < mobiles.length; i++) {
+      if (!mobiles[i].contains(pc)) { try { mobiles[i].remove(); } catch (e) { mobiles[i].style.display = 'none'; } }
+    }
   }
 
   var lastPath = location.pathname;
@@ -480,7 +554,9 @@ body.sdyd-filter-open { overflow: hidden !important; }
     initFilterDrawer();
     initBackBtn();
     markWordPopover();
-    warnIfMobileNotice();
+    applyClean();
+    killMiniProgramPopup();
+    dismissGuestTip();
     autoCollapseDaySentence();
   }
 
