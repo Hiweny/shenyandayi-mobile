@@ -43,6 +43,30 @@ https://cdn.jsdelivr.net/gh/Hiweny/shenyandayi-mobile@main/shenyandayi-mobile.us
 - **每日一句**（顶栏日历）、**我要反馈**弹窗、**词条详情**、**输入联想下拉**、各类 antd 弹层
 - **帮助**（`/help`）、**内测邀请**（`/invite`）、**访问异常**（`/againstReptiles`）
 
+## 页面净化（v1.1+）
+
+脚本会顺手把干扰内容清掉，让首屏只剩功能本身：
+
+| 清掉 | 说明 |
+| --- | --- |
+| 顶部「语鲸」扫码下载推广条 | `.promotion-tips` |
+| 「小程序，全新上线」引导浮层 | 检测到 PC 内容已渲染时直接移除该节点 |
+| 「当前处于游客模式」提示 | 自动点「以后」，等同你选择了暂不登录 |
+| 页脚备案号 / 公司官网 / 隐私协议 | `.footer-logo`、`.footer-link` |
+| 「关注我们」社交图标 / 交流群二维码 | `.footer-follow`、`.footer-group` |
+| 页脚「我有一些想法…去反馈」+ 右侧「我要反馈」浮标 | `.footer-feedback h3`、`.feedback-btn`、`.feedback-affix` |
+| **保留** | 页脚最下方「返回 WantWords」「返回 WantQuotes」 |
+
+想恢复某一块，改脚本开头的 `CONFIG` 即可：
+
+```js
+var CONFIG = {
+  clean: true,            // 广告 / 冗余页脚 / 反馈浮标
+  killMiniProgram: true,  // 「小程序」引导浮层
+  dismissGuestTip: true   // 「游客模式」提示
+};
+```
+
 ## 自测矩阵
 
 在本机 Chromium（真实手机 UA：`Android 13 / Pixel 7`）下逐页检查「横向溢出宽度 / 能否纵向滚动」：
@@ -65,6 +89,8 @@ https://cdn.jsdelivr.net/gh/Hiweny/shenyandayi-mobile@main/shenyandayi-mobile.us
 ## 更新日志
 
 - **1.0.0** —— 首个版本：UA 伪装 + 全站响应式 + 筛选抽屉 + 返回按钮 + 词条详情底部卡片。
+- **1.1.1** —— 去掉误报的「UA 伪装失败」提示条；自动关闭「游客模式」提示。
+- **1.1.0** —— 新增页面净化：隐藏语鲸推广条、备案/官网/二维码/反馈区、右侧反馈浮标，页脚只留 WantWords / WantQuotes；移除「小程序」引导浮层。
 - **1.0.2** —— 每日一句浮层改为贴右上角、小屏首次访问自动收起一次，避免遮挡搜索框。
 - **1.0.1** —— 修复页面无法纵向滚动（`overflow-x:hidden` → `clip`）、每日一句浮层越界、补平板（640–900px）居中；UA 伪装失败时给出提示。
 
