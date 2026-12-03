@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         深言达意 手机端适配 (ShenYanDaYi Mobile)
 // @namespace    https://github.com/Hiweny/shenyandayi-mobile
-// @version      1.0.0
+// @version      1.0.1
 // @description  让深言达意（shenyandayi.com）在手机上真正可用：绕过"请用小程序"拦截，首页 / 找词 / 找句 / 素材库 / 用户中心 / 登录弹窗全站移动端重排，不再横向溢出。
 // @author       Hiweny
 // @match        https://www.shenyandayi.com/*
@@ -426,6 +426,18 @@ body.sdyd-filter-open { overflow: hidden !important; }
     content.insertBefore(btn, content.firstChild);
   }
 
+  /* 兜底：UA 伪装失败时站点会渲染「小程序已上线」引导页，给出可操作提示 */
+  function warnIfMobileNotice() {
+    var m = document.querySelector('.mobile');
+    if (!m || document.getElementById('sdyd-warn')) return;
+    var d = document.createElement('div');
+    d.id = 'sdyd-warn';
+    d.textContent = '深言达意手机适配：UA 伪装未生效，站点返回了小程序引导页。请关闭浏览器的「桌面版网站」模式，或换用支持脚本修改 UA 的浏览器后重试。';
+    d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#fff3cd;color:#664d03;' +
+      'font-size:12px;line-height:18px;padding:8px 12px;box-shadow:0 2px 8px rgba(0,0,0,.12);';
+    document.body.appendChild(d);
+  }
+
   var lastPath = location.pathname;
   function onRouteChange() {
     if (location.pathname !== lastPath) {
@@ -440,6 +452,7 @@ body.sdyd-filter-open { overflow: hidden !important; }
     initFilterDrawer();
     initBackBtn();
     markWordPopover();
+    warnIfMobileNotice();
   }
 
   var initTimer = null;
