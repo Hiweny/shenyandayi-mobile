@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         深言达意 手机端适配 (ShenYanDaYi Mobile)
 // @namespace    https://github.com/Hiweny/shenyandayi-mobile
-// @version      1.1.1
+// @version      1.2.0
 // @description  让深言达意（shenyandayi.com）在手机上真正可用：绕过"请用小程序"拦截，首页 / 找词 / 找句 / 素材库 / 用户中心 / 登录弹窗全站移动端重排，不再横向溢出。
 // @author       Hiweny
 // @match        https://www.shenyandayi.com/*
@@ -107,7 +107,7 @@ body { width: 100% !important; max-width: 100% !important; overflow-x: clip; -we
 .result .page-header .header-logo { display: none !important; }
 .page-header .header-day { width: 22px !important; height: 52px !important; display: flex !important; align-items: center !important; justify-content: center !important; margin: 0 !important; }
 .page-header .header-day .iconfont { font-size: 16px !important; }
-.page-header .user-option { width: auto !important; }
+.page-header .user-option { width: auto !important; max-width: 104px !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
 .page-header .user-option .ant-btn { height: 28px !important; padding: 0 9px !important; font-size: 12px !important; border-radius: 6px !important; }
 
 /* ---------------- 首页 ---------------- */
@@ -221,9 +221,18 @@ body.sdyd-filter-open .result-left-filter { transform: translateX(0) !important;
 
 /* 找词：5 列 -> 2 列 */
 .associated-words-content { flex-wrap: wrap !important; height: auto !important; }
-.associated-words-content .associated-words-content-colums { width: 50% !important; box-sizing: border-box !important; padding: 2px 4px 8px 0 !important; }
+.associated-words-content .associated-words-content-colums {
+  width: 50% !important; box-sizing: border-box !important; padding: 0 6px 0 0 !important;
+}
 .associated-words-content .associated-words-content-colums .item-wrapper { width: 100% !important; }
-.associated-words-content .item-value-content { font-size: 16px !important; word-break: break-word !important; }
+.associated-words-content .item-wrapper { padding: 7px 0 !important; }
+.associated-words-content .word-item { overflow: visible !important; align-items: flex-start !important; gap: 2px !important; }
+.associated-words-content .item-key { min-width: 20px !important; margin-right: 4px !important; font-size: 13px !important; }
+.associated-words-content .item-value { line-height: 22px !important; }
+.associated-words-content .item-value-content {
+  font-size: 15px !important; line-height: 22px !important;
+  word-break: break-word !important; white-space: normal !important; padding-right: 4px !important;
+}
 
 /* 找句：单列 */
 .wantquotes-content .quote-columns { flex-flow: column nowrap !important; }
@@ -237,16 +246,54 @@ body.sdyd-filter-open .result-left-filter { transform: translateX(0) !important;
 
 /* 分页 */
 .ant-pagination { display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 4px !important; }
+.pagnination-wrapper, .pagination-wrapper { flex-wrap: wrap !important; gap: 8px !important; }
+.page-select { margin-left: 0 !important; }
 .ant-pagination-item, .ant-pagination-prev, .ant-pagination-next { min-width: 30px !important; height: 30px !important; line-height: 28px !important; margin: 0 !important; }
 
 /* ---------------- 用户中心 / 作品 / 作者 ---------------- */
 .user-center, .author-profile, .work-profile { min-width: 0 !important; width: 100% !important; flex-flow: column nowrap !important; }
-.user-center .usercenter-sider { width: 100% !important; padding: 10px 14px !important; border-right: none !important; border-bottom: 1px solid #e7e7e7 !important; box-sizing: border-box !important; }
+.user-center .usercenter-sider {
+  width: 100% !important; padding: 2px 8px !important; box-sizing: border-box !important;
+  border-right: none !important; border-bottom: 1px solid #ececec !important; background: #fbfbfb !important;
+}
+.user-center .usercenter-sider .ant-menu {
+  display: flex !important; flex-flow: row nowrap !important; width: 100% !important;
+  border-right: none !important; height: auto !important; background: transparent !important;
+  overflow-x: auto !important; -webkit-overflow-scrolling: touch;
+}
+.user-center .usercenter-sider .ant-menu-item {
+  flex: 0 0 auto !important; margin: 4px 6px 4px 0 !important; padding: 0 12px !important;
+  height: 32px !important; line-height: 32px !important; border-radius: 16px !important; font-size: 14px !important;
+  top: 0 !important;
+}
+.user-center .usercenter-sider .ant-menu-item::after,
+.user-center .usercenter-sider .ant-menu-item-selected::after { display: none !important; }
+.user-center .usercenter-sider .ant-menu-item-selected { background: #eeeef6 !important; }
 .user-center .usercenter-content { width: 100% !important; max-width: 100% !important; padding: 12px !important; box-sizing: border-box !important; }
 .user-center .usercenter-content > * { max-width: 100% !important; }
-.user-favorites .favorites-summarize .favorites-info { min-width: 0 !important; }
+
+/* 我的收藏 */
+.user-favorites .favorites-summarize {
+  flex-flow: column nowrap !important; align-items: stretch !important;
+  height: auto !important; min-height: 0 !important; gap: 8px !important; width: 100% !important;
+}
+.user-favorites .favorites-summarize .favorites-info {
+  width: 100% !important; min-width: 0 !important; height: auto !important;
+  font-size: 13px !important; line-height: 22px !important; display: flex !important;
+  flex-wrap: wrap !important; align-items: center !important; gap: 4px 10px !important;
+}
+.user-favorites .favorites-summarize .favorites-info > * { max-width: 100% !important; }
+.user-favorites, .user-favorites > *, .favorites-summarize, .favorites-list, .favorites-item { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+.favorites-item { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+.favorites-item .favorites-item-body { width: 100% !important; flex-wrap: wrap !important; gap: 6px !important; }
+.favorites-item .favorites-item-body .favorite-folder-info { width: 100% !important; max-width: 100% !important; }
+.favorites-item .favorites-item-body .favorite-folder-basic-info { display: flex !important; flex-wrap: wrap !important; align-items: baseline !important; gap: 4px 10px !important; }
+.favorite-folder-name { max-width: 100% !important; }
+.favorite-folder-space { width: auto !important; display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
 .favorites-item .favorites-item-body .favorite-folder-info .favorite-folder-desc { min-width: 0 !important; max-width: 100% !important; }
-.favorites-item .favorites-item-body .favorite-folder-right-bar { min-width: 0 !important; width: auto !important; }
+.favorites-item .favorites-item-body .favorite-folder-right-bar {
+  min-width: 0 !important; width: auto !important; display: flex !important; gap: 10px !important;
+}
 .author-profile .author-page-breadcrumb,
 .author-profile .breadcrumb-options,
 .author-profile .author-profile-card,
@@ -326,6 +373,10 @@ body.sdyd-filter-open .result-left-filter { transform: translateX(0) !important;
   .user-center .usercenter-content { max-width: 720px !important; margin: 0 auto !important; }
 }
 
+/* ---------------- 回到顶部 ---------------- */
+.ant-back-top, .back-top { right: 14px !important; bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; left: auto !important; top: auto !important; }
+.ant-back-top-content { width: 40px !important; height: 40px !important; line-height: 40px !important; border-radius: 50% !important; }
+
 /* ---------------- 自建：筛选按钮 / 遮罩 ---------------- */
 #sdyd-filter-btn {
   display: inline-flex !important; align-items: center !important; gap: 4px;
@@ -341,14 +392,10 @@ body.sdyd-filter-open .result-left-filter { transform: translateX(0) !important;
   border: none; background: transparent; color: #2d2d2d; font-size: 24px; line-height: 1;
 }
 #sdyd-filter-mask {
-  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.38); z-index: 1190;
+  display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,.38); z-index: 1190;
 }
-body.sdyd-filter-open #sdyd-back-btn {
-  display: inline-flex !important; align-items: center !important; justify-content: center !important;
-  flex: 0 0 auto !important; width: 32px !important; height: 32px !important; margin-right: 2px !important;
-  border: none; background: transparent; color: #2d2d2d; font-size: 24px; line-height: 1;
-}
-#sdyd-filter-mask { display: block; }
+body.sdyd-filter-open #sdyd-filter-mask { display: block; }
 body.sdyd-filter-open { overflow: hidden !important; }
 #sdyd-filter-close {
   position: absolute; right: 12px; top: 12px; width: 30px; height: 30px; line-height: 30px;
@@ -396,6 +443,12 @@ body.sdyd-filter-open { overflow: hidden !important; }
    * 3. 结构增强
    *    a) 结果页左侧筛选栏 -> 抽屉 + 顶部"筛选"按钮
    * =========================================================== */
+  function closeFilter() {
+    document.body.classList.remove('sdyd-filter-open');
+    var mk = document.getElementById('sdyd-filter-mask');
+    if (mk) mk.style.display = 'none';
+  }
+
   function initFilterDrawer() {
     var left = document.querySelector('.result-left-filter');
     if (!left) return;
@@ -408,6 +461,8 @@ body.sdyd-filter-open { overflow: hidden !important; }
     btn.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
       document.body.classList.add('sdyd-filter-open');
+      var mk = document.getElementById('sdyd-filter-mask');
+      if (mk) mk.style.display = 'block';
     });
 
     var host = document.querySelector('.result-right-content') || left.parentNode;
@@ -416,14 +471,15 @@ body.sdyd-filter-open { overflow: hidden !important; }
     if (!document.getElementById('sdyd-filter-mask')) {
       var mask = document.createElement('div');
       mask.id = 'sdyd-filter-mask';
-      mask.addEventListener('click', function () { document.body.classList.remove('sdyd-filter-open'); });
+      mask.style.display = 'none';
+      mask.addEventListener('click', function () { closeFilter(); });
       document.body.appendChild(mask);
     }
     if (!document.getElementById('sdyd-filter-close')) {
       var close = document.createElement('div');
       close.id = 'sdyd-filter-close';
       close.textContent = '✕';
-      close.addEventListener('click', function () { document.body.classList.remove('sdyd-filter-open'); });
+      close.addEventListener('click', function () { closeFilter(); });
       left.appendChild(close);
     }
   }
@@ -486,6 +542,30 @@ body.sdyd-filter-open { overflow: hidden !important; }
     } catch (e) {}
   }
 
+  /* 结果页：每页条数自动拉到最大（80），尽量一屏看完少翻页 */
+  var pageSizeTimer = null, pageSizeDone = false;
+  function autoMaxPageSize() {
+    if (pageSizeDone) return;
+    var sel = document.querySelector('.page-select');
+    if (!sel) return;
+    if (sel.className.indexOf('disabled') >= 0) return;
+    if ((sel.innerText || '').trim() === '80') { pageSizeDone = true; return; }
+    if (pageSizeTimer) return;
+    pageSizeTimer = setTimeout(function () {
+      pageSizeTimer = null;
+      try {
+        var trigger = sel.querySelector('.ant-select-selector');
+        if (trigger) trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        setTimeout(function () {
+          var items = document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item');
+          for (var i = 0; i < items.length; i++) {
+            if ((items[i].innerText || '').trim() === '80') { items[i].click(); pageSizeDone = true; return; }
+          }
+        }, 400);
+      } catch (e) {}
+    }, 1500);
+  }
+
   /* 「小程序，全新上线」这类引导浮层：PC 内容已在时一律移除 */
   function killMiniProgramPopup() {
     if (!CONFIG.killMiniProgram) return;
@@ -544,7 +624,7 @@ body.sdyd-filter-open { overflow: hidden !important; }
   function onRouteChange() {
     if (location.pathname !== lastPath) {
       lastPath = location.pathname;
-      document.body.classList.remove('sdyd-filter-open');
+      closeFilter();
     }
   }
 
@@ -555,6 +635,7 @@ body.sdyd-filter-open { overflow: hidden !important; }
     initBackBtn();
     markWordPopover();
     applyClean();
+    autoMaxPageSize();
     killMiniProgramPopup();
     dismissGuestTip();
     autoCollapseDaySentence();
