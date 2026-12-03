@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         深言达意 手机端适配 (ShenYanDaYi Mobile)
 // @namespace    https://github.com/Hiweny/shenyandayi-mobile
-// @version      1.2.0
+// @version      1.2.1
 // @description  让深言达意（shenyandayi.com）在手机上真正可用：绕过"请用小程序"拦截，首页 / 找词 / 找句 / 素材库 / 用户中心 / 登录弹窗全站移动端重排，不再横向溢出。
 // @author       Hiweny
 // @match        https://www.shenyandayi.com/*
@@ -566,6 +566,24 @@ body.sdyd-filter-open { overflow: hidden !important; }
     }, 1500);
   }
 
+  /* 结果页：滚到最底部自动翻下一页，省掉手动点分页 */
+  var autoPageLocked = 0, autoPageBound = false;
+  function initAutoPage() {
+    if (autoPageBound) return;
+    if (!/^(\/wantWordsResult|\/wantQuotesResult|\/wantLibraryResult|\/wantCollocResult)/.test(location.pathname)) return;
+    autoPageBound = true;
+    window.addEventListener('scroll', function () {
+      var now = Date.now();
+      if (now - autoPageLocked < 1800) return;
+      var gap = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+      if (gap > 90) return;
+      var next = document.querySelector('.ant-pagination-next');
+      if (!next || next.className.indexOf('disabled') >= 0) return;
+      autoPageLocked = now;
+      try { next.click(); } catch (e) {}
+    }, { passive: true });
+  }
+
   /* 「小程序，全新上线」这类引导浮层：PC 内容已在时一律移除 */
   function killMiniProgramPopup() {
     if (!CONFIG.killMiniProgram) return;
@@ -636,6 +654,7 @@ body.sdyd-filter-open { overflow: hidden !important; }
     markWordPopover();
     applyClean();
     autoMaxPageSize();
+    initAutoPage();
     killMiniProgramPopup();
     dismissGuestTip();
     autoCollapseDaySentence();
