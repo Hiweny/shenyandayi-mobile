@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         深言达意 手机端适配 (ShenYanDaYi Mobile)
 // @namespace    https://github.com/Hiweny/shenyandayi-mobile
-// @version      1.3.0
+// @version      1.3.1
 // @description  让深言达意（shenyandayi.com）在手机上真正可用：绕过"请用小程序"拦截，首页 / 找词 / 找句 / 素材库 / 用户中心 / 登录弹窗全站移动端重排，不再横向溢出。
 // @author       Hiweny
 // @match        https://www.shenyandayi.com/*
@@ -247,22 +247,13 @@ body.sdyd-filter-open .result-left-filter { transform: translateX(0) !important;
 .defi-synony-antony .synony-content { width: 100% !important; max-width: 100% !important; flex-wrap: wrap !important; }
 .defi-synony-antony .defi-text, .defi-synony-antony .defi-item { word-break: break-word !important; }
 
-/* 合并加载提示 */
-#sdyd-merge-tip {
-  position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
-  background: rgba(0,0,0,.72); color: #fff; font-size: 12px; line-height: 1;
-  padding: 9px 14px; border-radius: 16px; z-index: 1300; pointer-events: none;
-}
-
 /* 素材库卡片宽度 */
 .wantlibrary-result-card, .wantlibrary-result-card .ant-card,
 .wantlibrary-result-card .ant-card-body, .wantlibrary-list { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
 .wantlibrary-result-card .ant-empty-image, .wantlibrary-result-card .ant-empty-image img { max-width: 100% !important; height: auto !important; }
 
 /* 合并后的全量视图 */
-.sdyd-merged .quote-column-item { width: 100% !important; padding: 0 !important; }
-.sdyd-merged .item-wrapper { width: 100% !important; }
-.sdyd-merged .material-sentence-item { width: 100% !important; }
+
 
 /* 找句：单列 */
 .wantquotes-content .quote-columns { flex-flow: column nowrap !important; }
@@ -404,9 +395,10 @@ body.sdyd-filter-open .result-left-filter { transform: translateX(0) !important;
 }
 
 /* 结果页：合并成功后才隐藏分页栏 */
-body.sdyd-merge-on .pagnination-wrapper,
-body.sdyd-merge-on .pagination-wrapper,
-body.sdyd-merge-on .page-nation { display: none !important; }
+body.sdyd-auto-page .pagnination-wrapper,
+body.sdyd-all-in-one .pagnination-wrapper,
+body.sdyd-all-in-one .pagination-wrapper,
+body.sdyd-all-in-one .page-nation { display: none !important; }
 
 /* ---------------- 回到顶部 ---------------- */
 .ant-back-top, .back-top { right: 14px !important; bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; left: auto !important; top: auto !important; }
@@ -647,136 +639,55 @@ body.sdyd-filter-open { overflow: hidden !important; }
   }
 
   /* =============================================================
-   * 结果页「全部合并到一页」：逐页抓取条目，重建为一张完整列表
-   * （不修改 React 节点，只把原容器隐藏、旁边放一份全量只读视图）
+   * 结果页「一页显示全部」：不改 DOM、不逐页翻，直接改 React store
+   * 里的分页大小（relation_num / ass_num），让站点自己一次渲染全部
    * =========================================================== */
-  var mergeStarted = false, mergeCooldown = 0, mergeDisabled = false, mergeToken = 0;
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  var allInOneDone = false;
 
-  function mergeSpec() {
-    if (document.querySelector('.wantword-result-card')) {
-      return { container: '.associated-words-content', item: '.item-wrapper', colClass: 'associated-words-content-colums', perCol: 16 };
-    }
-    if (document.querySelector('.wantquotes-result-card')) {
-      return { container: '.quote-columns', item: '.quote-item', colClass: 'quote-column-item', perCol: 99999 };
-    }
-    if (document.querySelector('.wantlibrary-result-card')) {
-      return { container: '.ant-card-body', item: '.material-sentence-item', colClass: '', perCol: 99999 };
+  function findAppStore() {
+    var el = document.querySelector('.wantword-result-card, .wantquotes-result-card, .wantlibrary-result-card') ||
+             document.querySelector('.result-right-content');
+    if (!el) return null;
+    var k = Object.keys(el).filter(function (x) { return x.indexOf('__reactFiber') === 0; })[0];
+    if (!k) return null;
+    var f = el[k];
+    for (var i = 0; i < 60 && f; i++) {
+      try {
+        if (f.dependencies && f.dependencies.firstContext) {
+          var c = f.dependencies.firstContext;
+          while (c) {
+            var v = c.memoizedValue;
+            if (v && typeof v === 'object' && typeof v.dispatch === 'function' && v.state && typeof v.state === 'object') return v;
+            c = c.next;
+          }
+        }
+      } catch (e) {}
+      f = f.return;
     }
     return null;
   }
 
-  function resetMerge() {
-    mergeToken++;
-    document.body.setAttribute('data-sdyd-merge', 'reset');
-    var views = document.querySelectorAll('.sdyd-merged');
-    for (var i = 0; i < views.length; i++) views[i].remove();
-    var bases = document.querySelectorAll('[data-sdyd-base]');
-    for (var j = 0; j < bases.length; j++) {
-      bases[j].style.display = '';
-      bases[j].removeAttribute('data-sdyd-base');
+  function forceAllInOnePage() {
+    if (allInOneDone) return;
+    // 找词页可以改 store 让站点一次渲染全部；找句/素材库的分页大小写死在前端，走自动加载
+    if (!document.querySelector('.wantword-result-card')) {
+      if (document.querySelector('.wantquotes-result-card, .wantlibrary-result-card')) {
+        document.body.classList.add('sdyd-auto-page');
+      }
+      return;
     }
-    var hid = document.querySelectorAll('[data-sdyd-pager-hidden]');
-    for (var k = 0; k < hid.length; k++) { hid[k].style.display = ''; hid[k].removeAttribute('data-sdyd-pager-hidden'); }
-    mergeStarted = false;
-    pageSizeDone = false;
-    mergeDisabled = true;
-    mergeCooldown = Date.now();
-    document.body.classList.remove('sdyd-merge-on');
-  }
-
-  function initMergePages() {
-    if (mergeStarted) return;
-    if (mergeDisabled) return;
-    if (Date.now() - mergeCooldown < 2600) return;
-    var pager = document.querySelector('.pagnination-wrapper, .page-nation');
-    if (!pager) return;
-    var btns = pager.querySelectorAll('.ant-pagination-item');
-    if (btns.length < 2) return;
-    mergeStarted = true;
-    setTimeout(function () { doMerge(pager); }, 1000);
-  }
-
-  async function waitListStable(selector) {
-    var last = '', stable = 0;
-    for (var i = 0; i < 18; i++) {
-      var el = document.querySelector(selector);
-      var cur = el ? (el.innerText || '').slice(0, 400) : '';
-      if (cur && cur === last) { stable++; if (stable >= 2) return true; }
-      else { stable = 0; last = cur; }
-      await sleep(320);
+    var store = findAppStore();
+    if (!store) return;
+    var st = store.state || {};
+    if (st.relation_num >= 9000 && st.ass_num >= 9000) {
+      allInOneDone = true;
+      document.body.classList.add('sdyd-all-in-one');
+      return;
     }
-    return false;
-  }
-
-  async function doMerge(pager) {
-    var myToken = mergeToken;
     try {
-      var preSpec = mergeSpec();
-      if (preSpec) await waitListStable(preSpec.container);
-      if (myToken !== mergeToken) return;
-      var spec = mergeSpec();
-      if (!spec) return;
-      var box = document.querySelector(spec.container);
-      if (!box) return;
-      var tip = document.createElement('div');
-      tip.id = 'sdyd-merge-tip';
-      tip.textContent = '正在加载全部结果…';
-      document.body.appendChild(tip);
-      var htmls = [];
-      var collect = function () {
-        var c = document.querySelector(spec.container);
-        if (!c) return;
-        var arr = c.querySelectorAll(spec.item);
-        for (var i = 0; i < arr.length; i++) htmls.push(arr[i].outerHTML);
-      };
-      collect();
-      var total = pager.querySelectorAll('.ant-pagination-item').length;
-      for (var i = 2; i <= total && i <= 20; i++) {
-        var btn = pager.querySelector('.ant-pagination-item-' + i);
-        if (!btn) break;
-        btn.click();
-        await sleep(650);
-        if (myToken !== mergeToken) return;
-        collect();
-      }
-      var first = pager.querySelector('.ant-pagination-item-1');
-      if (first) { first.click(); await sleep(600); }
-      if (myToken !== mergeToken) return;
-
-      var base = document.querySelector(spec.container);
-      if (!base || !htmls.length) return;
-      var view = document.createElement('div');
-      view.className = (base.className || '') + ' sdyd-merged';
-      var html = '';
-      if (spec.colClass) {
-        var perCol = spec.perCol;
-        for (var k = 0; k < htmls.length; k += perCol) {
-          html += '<div class="' + spec.colClass + '">' + htmls.slice(k, k + perCol).join('') + '</div>';
-        }
-      } else {
-        html = htmls.join('');
-      }
-      view.innerHTML = html;
-      document.body.setAttribute('data-sdyd-merge', 'done');
-      var tp = document.getElementById('sdyd-merge-tip');
-      if (tp) tp.remove();
-      base.parentNode.insertBefore(view, base.nextSibling);
-      base.style.display = 'none';
-      base.setAttribute('data-sdyd-base', '1');
-      pager.style.display = 'none';
-      pager.setAttribute('data-sdyd-pager-hidden', '1');
-      document.body.classList.add('sdyd-merge-on');
-      // 克隆节点没有 React 事件：给词条加“点击搜索”兜底
-      view.addEventListener('click', function (e) {
-        var t = e.target;
-        if (!t || !t.closest) return;
-        var wrap = t.closest(spec.item);
-        if (!wrap) return;
-        var txt = (wrap.innerText || '').replace(/\s+/g, ' ').trim().replace(/^\d+\.\s*/, '');
-        if (!txt) return;
-        window.location.href = '/wantWordsResult?lang=zh&query=' + encodeURIComponent(txt) + '&category=1001';
-      });
+      store.dispatch({ type: 'updateCollect', payload: { relation_num: 9999, ass_num: 9999 } });
+      allInOneDone = true;
+      document.body.classList.add('sdyd-all-in-one');
     } catch (e) {}
   }
 
@@ -788,7 +699,6 @@ body.sdyd-filter-open { overflow: hidden !important; }
     autoPageBound = true;
     window.addEventListener('scroll', function () {
       var now = Date.now();
-      if (mergeStarted) return;
       if (now - autoPageLocked < 1800) return;
       var gap = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
       if (gap > 90) return;
@@ -864,8 +774,8 @@ body.sdyd-filter-open { overflow: hidden !important; }
     var prevQ = queryOf(lastPath), nextQ = queryOf(cur);
     lastPath = cur;
     closeFilter();
-    resetMerge();
-    if (nextQ && nextQ !== prevQ) mergeDisabled = false;  // 换了搜索词才允许重新合并
+    allInOneDone = false;   // 换词 / 切分类后重新铺满一页
+    document.body.classList.remove('sdyd-all-in-one');
   }
 
   function init() {
@@ -877,7 +787,7 @@ body.sdyd-filter-open { overflow: hidden !important; }
     applyClean();
     autoMaxPageSize();
     initAutoPage();
-    initMergePages();
+    forceAllInOnePage();
     dismissGuides();
     killCollectPromo();
     killMiniProgramPopup();
@@ -896,7 +806,6 @@ body.sdyd-filter-open { overflow: hidden !important; }
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('.category-tab-span, .ant-tabs-tab, .filter-item, .ant-checkbox-wrapper, .sub-category-section')) {
-      if (document.querySelector('.sdyd-merged')) resetMerge();
     }
   }, true);
   document.addEventListener('DOMContentLoaded', init);
